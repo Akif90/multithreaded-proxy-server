@@ -24,75 +24,35 @@ struct cache{
 void* handle_client(void* currentSocket){
     printf("New Connection Accepted for Handling\n");
     int *socket = currentSocket;
+    char buffer[2000];
+    memset(buffer, '\0', sizeof(buffer));
 
-    // Use larger buffer for HTTP requests
-    char client_message[4096];
-    memset(client_message, 0, sizeof(client_message));
-    
-    // Receive HTTP request from client
-    int bytesReceived = recv(*socket, client_message, sizeof(client_message) - 1, 0);
-    
+    int bytesReceived = recv(*socket, buffer, sizeof(buffer), 0);
     if(bytesReceived < 0){
-        perror("Error while receiving client message\n");
-        close(*socket);
-        free(socket);
-        pthread_exit(NULL);
+        perror("Error while receiving the message from client\n");
+        exit(EXIT_FAILURE);
     }
-    if(bytesReceived == 0){
-        printf("Client disconnected\n");
-        close(*socket);
-        free(socket);
-        pthread_exit(NULL);
-    }
-    
-    // Null-terminate the received data
-    client_message[bytesReceived] = '\0';
-    
-    // Print the received HTTP request
-    printf("=== HTTP Request Received (%d bytes) ===\n", bytesReceived);
-    printf("%s\n", client_message);
-    printf("=== End of Request ===\n");
-    
-    // Check if it's a simple EXIT command (for testing with text client)
-    if(strcmp(client_message, "EXIT") == 0){
-        printf("Client requested to exit\n");
-        close(*socket);
-        free(socket);
-        pthread_exit(NULL);
-    }
-    
-    // Send HTTP response back to client
-    const char* http_response = 
-        "HTTP/1.1 200 OK\r\n"
-        "Server: CustomServer/1.0\r\n"
-        "Content-Type: text/html; charset=utf-8\r\n"
-        "Content-Length: 28\r\n"
-        "Connection: close\r\n"
-        "\r\n"
-        "<h1>Hello from Serve11r</h1>";
-    
-    int response_len = strlen(http_response);
-    printf("Sending HTTP response (%d bytes):\n%s\n", response_len, http_response);
-    
-    // Send response in chunks to ensure it's sent completely
-    int total_sent = 0;
-    while(total_sent < response_len) {
-        int bytes_sent = send(*socket, http_response + total_sent, response_len - total_sent, 0);
-        
-        if(bytes_sent < 0){
-            perror("Error sending response\n");
+    char messageReceived[4096];
+    int offSet = 0;
+    char *temp = NULL;
+    while(bytesReceived > 0){
+        printf("Buffer of length %ld\n\r%s\n\r",strlen(buffer), buffer);
+        strcpy(messageReceived + offSet, buffer);
+        if(strstr(messageReceived, "\r\n\r\n") != NULL){
             break;
-        } else {
-            total_sent += bytes_sent;
-            printf("Sent %d bytes, total: %d/%d\n", bytes_sent, total_sent, response_len);
         }
+        int len = strlen(buffer);
+        offSet += len;
+        memset(buffer, '\0', sizeof(buffer));
+        bytesReceived = recv(*socket, buffer, sizeof(buffer), 0);
     }
-    
-    if(total_sent == response_len) {
-        printf("HTTP Response sent successfully (%d bytes)\n", total_sent);
-    } else {
-        printf("Failed to send complete response. Sent %d/%d bytes\n", total_sent, response_len);
+    if(bytesReceived < 0){
+        perror("Error while receiving the message from client\n");
+        exit(EXIT_FAILURE);
     }
+
+    printf("Message received from client\n");
+    printf("%s\n",messageReceived);
     
     // Close connection after handling the request
     close(*socket);
