@@ -23,8 +23,8 @@ struct cache{
 
 void* handle_client(void* currentSocket){
     printf("New Connection Accepted for Handling\n");
-    int *socket = currentSocket;
-    char buffer[2000];
+    int *socket = currentSocket; 
+    char buffer[334];
     memset(buffer, '\0', sizeof(buffer));
 
     int bytesReceived = recv(*socket, buffer, sizeof(buffer), 0);
@@ -34,9 +34,7 @@ void* handle_client(void* currentSocket){
     }
     char messageReceived[4096];
     int offSet = 0;
-    char *temp = NULL;
     while(bytesReceived > 0){
-        printf("Buffer of length %ld\n\r%s\n\r",strlen(buffer), buffer);
         strcpy(messageReceived + offSet, buffer);
         if(strstr(messageReceived, "\r\n\r\n") != NULL){
             break;
@@ -54,6 +52,26 @@ void* handle_client(void* currentSocket){
     printf("Message received from client\n");
     printf("%s\n",messageReceived);
     
+    // Prepare a simple HTTP response
+    const char* http_response =
+        "HTTP/1.1 200 OK\r\n"
+        "Server: DummyServer/1.0\r\n"
+        "Content-Type: text/html; charset=utf-8\r\n"
+        "Content-Length: 20\r\n"
+        "Connection: close\r\n"
+        "\r\n"
+        "<h1>Dummy OK</h1>";
+    int response_len = strlen(http_response);
+    int total_sent = 0;
+    while(total_sent < response_len) {
+        int bytes_sent = send(*socket, http_response + total_sent, response_len - total_sent, 0);
+        if(bytes_sent < 0){
+            perror("Error sending response\n");
+            break;
+        } else {
+            total_sent += bytes_sent;
+        }
+    }
     // Close connection after handling the request
     close(*socket);
     free(socket);
